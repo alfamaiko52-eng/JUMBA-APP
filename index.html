@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Jumba App</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    #wake-screen{position:fixed;inset:0;background:linear-gradient(135deg,#0f766e,#14b8a6);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;color:#fff;text-align:center;padding:24px}
+    #wake-screen.hide{display:none}
+    .spin{width:48px;height:48px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp 0.8s linear infinite;margin-bottom:20px}
+    @keyframes sp{to{transform:rotate(360deg)}}
+    #wake-screen h2{font-size:1.4rem;margin-bottom:8px}
+    #wake-screen p{opacity:.9;font-size:.95rem;max-width:280px;line-height:1.5}
+    .wake-logo{width:72px;height:72px;background:#fff;border-radius:16px;padding:6px;margin-bottom:20px;box-shadow:0 4px 20px rgba(0,0,0,.15)}
+    .wake-logo img{width:100%;height:100%;object-fit:contain}
+  </style>
+</head>
+<body>
+  <div id="wake-screen">
+    <div class="wake-logo">
+      <img src="https://res.cloudinary.com/oe8ix8vl/image/upload/v1785526604/ChatGPT_Image_Jul_31_2026_10_28_40_PM_d3a3i3.png" alt="Jumba">
+    </div>
+    <div class="spin"></div>
+    <h2>Jumba App inafunguka...</h2>
+    <p>Subiri kidogo. Server inaanza — sekunde chache tu.</p>
+  </div>
+  <div id="app" style="display:none">
+    <div style="text-align:center;padding:3rem;color:#64748b">Loading...</div>
+  </div>
+  <script>
+  // Cold-start loader: ping until server is awake
+  (function(){
+    var tries=0, max=40;
+    function ping(){
+      tries++;
+      fetch("/api/health").then(function(r){return r.json()}).then(function(){
+        document.getElementById("wake-screen").classList.add("hide");
+        document.getElementById("app").style.display="block";
+        // load app scripts
+        var s1=document.createElement("script"); s1.src="/js/data.js";
+        var s2=document.createElement("script"); s2.src="/js/i18n.js";
+        var s3=document.createElement("script"); s3.src="/js/api.js";
+        var s4=document.createElement("script"); s4.src="/js/app.js";
+        s1.onload=function(){document.body.appendChild(s2)};
+        s2.onload=function(){document.body.appendChild(s3)};
+        s3.onload=function(){document.body.appendChild(s4)};
+        document.body.appendChild(s1);
+      }).catch(function(){
+        if(tries<max) setTimeout(ping, 1500);
+        else {
+          document.querySelector("#wake-screen h2").textContent="Imeshindwa kufunguka";
+          document.querySelector("#wake-screen p").textContent="Jaribu refresh (fanya upya) baada ya sekunde chache.";
+        }
+      });
+    }
+    ping();
+  })();
+  </script>
+</body>
+</html>

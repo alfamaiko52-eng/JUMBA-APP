@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jumba Admin Panel</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .stat-card { background: white; border-radius: 12px; padding: 1.25rem; box-shadow: var(--shadow); text-align: center; }
+    .stat-card .num { font-size: 1.8rem; font-weight: 700; color: var(--primary-dark); }
+    .stat-card .label { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; }
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); font-size: 0.9rem; }
+    th, td { padding: 0.7rem 0.9rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f1f5f9; font-weight: 600; }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .tabs button { padding: 0.5rem 1rem; border: none; border-radius: 8px; background: #e2e8f0; cursor: pointer; font-weight: 600; }
+    .tabs button.active { background: var(--primary); color: white; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+  </style>
+</head>
+<body>
+  <div class="demo-banner">Jumba Admin Panel · admin@jumba.tz / admin123</div>
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">🏠 Jumba Admin</div>
+      <div class="nav-actions">
+        <a href="/" class="btn btn-outline btn-sm" style="text-decoration:none;color:white">← Back to App</a>
+        <button class="btn btn-primary btn-sm" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </header>
+  <div class="container" id="adminRoot">
+    <div id="loginBox" class="auth-card" style="display:none">
+      <h2>Admin Login</h2>
+      <form id="adminLogin">
+        <div class="form-group"><label>Email</label><input type="email" name="email" value="admin@jumba.tz" required></div>
+        <div class="form-group"><label>Password</label><input type="password" name="password" value="admin123" required></div>
+        <div id="adminErr" class="error-msg" style="display:none"></div>
+        <button type="submit" class="btn btn-primary btn-block" style="background:var(--primary);color:white">Login</button>
+      </form>
+    </div>
+    <div id="dashboard" style="display:none">
+      <h2 style="margin-bottom:1rem">Dashboard</h2>
+      <div class="admin-grid" id="stats"></div>
+      <div class="tabs">
+        <button class="active" data-tab="listings">Listings</button>
+        <button data-tab="users">Users</button>
+        <button data-tab="reports">Reports</button>
+      </div>
+      <div id="panel-listings" class="panel active"><div id="listingsTable"></div></div>
+      <div id="panel-users" class="panel"><div id="usersTable"></div></div>
+      <div id="panel-reports" class="panel"><div id="reportsTable"></div></div>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script>
+    async function init() {
+      const token = getToken();
+      if (!token) { showLogin(); return; }
+      try {
+        const me = await JumbaAPI.me();
+        if (me.role !== "admin") { showLogin(); return; }
+        await showDashboard();
+      } catch { showLogin(); }
+    }
+    function showLogin() {
+      document.getElementById("loginBox").style.display = "block";
+      document.getElementById("dashboard").style.display = "none";
+    }
+    async function showDashboard() {
+      document.getElementById("loginBox").style.display = "none";
+      document.getElementById("dashboard").style.display = "block";
+      const stats = await JumbaAPI.adminStats();
+      document.getElementById("stats").innerHTML = `
+        <div class="stat-card"><div class="num">${stats.users}</div><div class="label">Users</div></div>
+        <div class="stat-card"><div class="num">${stats.owners}</div><div class="label">Owners</div></div>
+        <div class="stat-card"><div class="num">${stats.renters}</div><div class="label">Renters</div></div>
+        <div class="stat-card"><div class="num">${stats.listings}</div><div class="label">Listings</div></div>
+        <div class="stat-card"><div class="num">${stats.available}</div><div class="label">Available</div></div>
+        <div class="stat-card"><div class="num">${stats.reports}</div><div class="label">Reports</div></div>
+        <div class="stat-card"><div class="num">${stats.contributions}</div><div class="label">Contributions</div></div>
+        <div class="stat-card"><div class="num">${Number(stats.contributionTotal).toLocaleString()}</div><div class="label">TZS Raised</div></div>
+      `;
+      const listings = await JumbaAPI.adminListings();
+      document.getElementById("listingsTable").innerHTML = `
+        <table><thead><tr><th>Title</th><th>Region</th><th>Price</th><th>Status</th><th>Owner</th><th></th></tr></thead>
+        <tbody>${listings.map(l => `
+          <tr>
+            <td>${esc(l.title)}</td><td>${esc(l.region)}</td>
+            <td>${Number(l.price).toLocaleString()}</td><td>${l.status}</td>
+            <td>${esc(l.owner_name)}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="delListing('${l.id}')">Delete</button></td>
+          </tr>`).join("")}</tbody></table>`;
+      const users = await JumbaAPI.adminUsers();
+      document.getElementById("usersTable").innerHTML = `
+        <table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Joined</th></tr></thead>
+        <tbody>${users.map(u => `
+          <tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.phone||"")}</td>
+          <td>${u.role}</td><td>${(u.created_at||"").slice(0,10)}</td></tr>`).join("")}</tbody></table>`;
+      const reports = await JumbaAPI.adminReports();
+      document.getElementById("reportsTable").innerHTML = reports.length ? `
+        <table><thead><tr><th>Listing</th><th>Reason</th><th>Reporter</th><th>Date</th></tr></thead>
+        <tbody>${reports.map(r => `
+          <tr><td>${esc(r.listing_title||r.listing_id)}</td><td>${esc(r.reason)}</td>
+          <td>${esc(r.reporter_name||"—")}</td><td>${(r.created_at||"").slice(0,16)}</td></tr>`).join("")}</tbody></table>`
+        : "<p style='color:#64748b'>No reports yet.</p>";
+    }
+    function esc(s) { return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+    async function delListing(id) {
+      if (!confirm("Delete this listing?")) return;
+      await JumbaAPI.deleteListing(id);
+      showDashboard();
+    }
+    document.getElementById("adminLogin").onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const res = await JumbaAPI.login(fd.get("email"), fd.get("password"));
+        if (res.user.role !== "admin") throw new Error("Not an admin account");
+        setToken(res.token);
+        showDashboard();
+      } catch (ex) {
+        const err = document.getElementById("adminErr");
+        err.style.display = "block";
+        err.textContent = ex.message;
+      }
+    };
+    document.getElementById("logoutBtn").onclick = () => { setToken(null); showLogin(); };
+    document.querySelectorAll(".tabs button").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      };
+    });
+    init();
+  </script>
+</body>
+</html>
